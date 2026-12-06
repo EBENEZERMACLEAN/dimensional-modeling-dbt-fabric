@@ -3,6 +3,7 @@
 > Résumé (FR) : les deux premières étoiles du cas, conçues avec le processus en 4 étapes de Kimball
 > (processus d'affaires, grain, dimensions, faits).
 
+![Kimball star schemas (logical model)](kimball-star.png)
 ## Star 1 — Rentals
 
 1. **Business process**: Rentals
@@ -65,3 +66,5 @@ on the grace period, a month's snapshot is only final once the 30 days after its
 - Assumption: business question 3 requires a bike model, which no source provides. We assume a fleet registry
   (bike ID, model, type, commissioning date), to be confirmed with the client. Without it, question 3 is out of
   scope for v1
+
+Source of the diagram: [data-model/kimball/star.dbml](../../data-model/kimball/star.dbml).
