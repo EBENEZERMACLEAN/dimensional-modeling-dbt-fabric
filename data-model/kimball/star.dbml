@@ -1,0 +1,96 @@
+// Logical model — Kimball star schemas (gold layer), Client Démo Mobilité (fictitious).
+// Source of truth for the diagram. Paste into https://dbdiagram.io/d to view it.
+
+Project client_demo_mobilite {
+  database_type: 'Generic'
+  Note: 'Gold layer: two star schemas (rentals, monthly subscriptions) sharing conformed dimensions.'
+}
+
+Table dim_date {
+  date_key integer [pk, note: 'YYYYMMDD']
+  full_date date [not null, unique]
+  year smallint [not null]
+  quarter smallint [not null]
+  month smallint [not null]
+  month_name varchar(12) [not null]
+  day_of_week smallint [not null, note: '1 = Monday']
+  is_weekend boolean [not null]
+  is_last_day_of_month boolean [not null, note: 'true on the last calendar day of the month. Monthly snapshots point to these dates']
+  Note: 'Conformed: used by every star.'
+}
+
+Table dim_time_of_day {
+  time_key smallint [pk, note: '0 to 23']
+  hour smallint [not null]
+  day_part varchar(10) [not null, note: 'night, morning, afternoon, evening']
+}
+
+Table dim_station {
+  station_key integer [pk, note: 'surrogate key']
+  station_id varchar(10) [not null, unique, note: 'business key']
+  station_name varchar(80) [not null]
+  district varchar(40) [not null]
+  dock_count smallint [not null]
+  Note: 'Role-playing dimension: start station and end station.'
+}
+
+// Pseudonymized member key only: no name, email, phone or date of birth
+Table dim_member {
+  member_key integer [pk, note: 'surrogate key']
+  home_district varchar(40) [not null]
+  pseudonymized_id varchar(64) [not null, note: 'business key, salted hash of the source member id.']
+  plan_type varchar(10) [not null, note: 'monthly, annual']
+  valid_from timestamp [not null]
+  valid_to timestamp [not null]
+  is_current boolean [not null, note: 'true when valid_to = 9999-12-31']
+  Note: 'Conformed: used by star 1 and star 2. SCD type 2 on home_district and plan_type.'
+}
+
+Table dim_bike {
+  bike_key integer [pk, note: 'surrogate key']
+  bike_id varchar(10) [not null, unique, note: 'business key']
+  bike_type varchar(20) [not null, note: 'classic, electric. Requires fleet registry (assumption)']
+  bike_model varchar(20) [not null, note: 'requires fleet registry (assumption)']
+  Note: 'Conformed: used by star 1 and star 3.'
+}
+
+Table dim_plan {
+  plan_key smallint [pk, note: 'surrogate key']
+  plan_id varchar(10) [not null, unique, note: 'business key']
+  plan_type varchar(10) [not null, note: 'monthly, annual']
+  plan_price decimal(8,2) [not null, note: 'list price of the plan']
+  Note: 'Used by star 2. SCD type 1.'
+}
+
+Table fact_rental {
+  rental_id varchar(20) [pk, note: 'degenerate dimension (source rental number)']
+  start_date_key integer [not null, ref: > dim_date.date_key]
+  end_date_key integer [not null, ref: > dim_date.date_key]
+  start_time_key smallint [not null, ref: > dim_time_of_day.time_key]
+  end_time_key smallint [not null, ref: > dim_time_of_day.time_key]
+  start_station_key integer [not null, ref: > dim_station.station_key]
+  end_station_key integer [not null, ref: > dim_station.station_key]
+  member_key integer [not null, ref: > dim_member.member_key, note: 'member version valid at the start of the rental']
+  bike_key integer [not null, ref: > dim_bike.bike_key]
+  rental_count smallint [not null, note: 'additive, always 1']
+  ride_duration_min integer [not null, note: 'additive, each started minute counts in full']
+  rental_revenue decimal(8,2) [not null, note: 'additive, price paid']
+  Note: 'Star 1. Grain: one rental for one bike.'
+}
+
+Table fact_subscription_month {
+  snapshot_month_key integer [not null, ref: > dim_date.date_key, note: 'last day of the month']
+  member_key integer [not null, ref: > dim_member.member_key, note: 'member version valid on the last day of the month, or the last one for a member who churns that month']
+  plan_key smallint [not null, ref: > dim_plan.plan_key, note: 'plan active on the last day of the month, or the last plan held for a member who churns that month']
+  monthly_subscription_revenue decimal(10,2) [not null, note: 'additive, annual plans spread evenly over 12 months']
+  active_subscribers smallint [not null, note: 'semi-additive, 1 if active on the last day of the month']
+  active_at_start_of_month smallint [not null, note: 'semi-additive, 1 if active on the last day of the previous month']
+  new_subscribers smallint [not null, note: 'additive, 1 in the month of the first subscription ever']
+  reactivated_subscribers smallint [not null, note: 'additive, 1 in the month a former member returns after the grace period']
+  churned_subscribers smallint [not null, note: 'additive, 1 in the month the member churns']
+
+  indexes {
+    (snapshot_month_key, member_key) [pk]
+  }
+  Note: 'Star 2, monthly periodic snapshot. Grain: one row per member per month. churn_rate is calculated in Power BI, not stored.'
+}
