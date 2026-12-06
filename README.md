@@ -7,7 +7,7 @@ Documentation in English; French summaries where useful.
 
 ## Context and problem
 
-To be completed (module M2): business questions of the fictitious client, scope.
+Fictitious bike-sharing network (Client Démo Mobilité): sources, business questions and constraints in [docs/case.md](docs/case.md).
 
 ## Architecture diagram
 
@@ -15,7 +15,7 @@ To be completed.
 
 ## Design choices and ADRs
 
-To be completed: Kimball star schemas (gold), Data Vault 2.0 (silver), ADR "when to choose which approach".
+Kimball star schemas for the gold layer: [bus matrix](docs/modeling/bus-matrix.md), [four-step design](docs/modeling/kimball-design.md), [logical model in DBML](data-model/kimball/star.dbml). Data Vault 2.0 (silver) and the ADR "when to choose which approach": to be completed.
 
 ## Step-by-step deployment
 
