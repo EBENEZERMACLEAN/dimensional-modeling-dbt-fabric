@@ -15,7 +15,7 @@ To be completed.
 
 ## Design choices and ADRs
 
-Kimball star schemas for the gold layer: [bus matrix](docs/modeling/bus-matrix.md), [four-step design](docs/modeling/kimball-design.md), [logical model in DBML](data-model/kimball/star.dbml). Data Vault 2.0 (silver) and the ADR "when to choose which approach": to be completed.
+Kimball star schemas for the gold layer: [bus matrix](docs/modeling/bus-matrix.md), [four-step design](docs/modeling/kimball-design.md), [logical model in DBML](data-model/kimball/star.dbml), [physical model for DuckDB](data-model/kimball/ddl/gold_star_duckdb.sql). Data Vault 2.0 for the silver layer: [design rules](docs/modeling/data-vault-design.md), [logical model in DBML](data-model/data-vault/vault.dbml). Approach per layer: [ADR-001](docs/adr/ADR-001-modeling-approach-per-layer.md).
 
 ## Step-by-step deployment
 
