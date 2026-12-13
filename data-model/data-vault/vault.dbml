@@ -1,0 +1,158 @@
+// Logical model — Data Vault 2.0 (silver layer), Client Démo Mobilité (fictitious).
+// Source of truth for the diagram. Paste into https://dbdiagram.io/d to view it.
+// Hash keys: SHA-256 of the normalized business key (upper(trim(...))), 64 lowercase hex characters.
+
+Project client_demo_mobilite_vault {
+  database_type: 'Generic'
+  Note: 'Silver layer: raw vault integrating the rental and subscription sources (maintenance: later).'
+}
+
+// ===== Hubs: one row per business key, never updated =====
+
+Table hub_member {
+  hk_member varchar(64) [pk, note: 'hash key of member_id']
+  member_id varchar(20) [not null, unique, note: 'business key, normalized']
+  load_dts timestamp [not null]
+  record_source varchar(40) [not null]
+}
+
+Table hub_bike {
+  hk_bike varchar(64) [pk, note: 'hash key of bike_id']
+  bike_id varchar(10) [not null, unique, note: 'business key, normalized']
+  load_dts timestamp [not null]
+  record_source varchar(40) [not null]
+}
+
+Table hub_station {
+  hk_station varchar(64) [pk, note: 'hash key of station_id']
+  station_id varchar(10) [not null, unique, note: 'business key, normalized']
+  load_dts timestamp [not null]
+  record_source varchar(40) [not null]
+}
+
+Table hub_plan {
+  hk_plan varchar(64) [pk, note: 'hash key of plan_id']
+  plan_id varchar(10) [not null, unique, note: 'business key, normalized']
+  load_dts timestamp [not null]
+  record_source varchar(40) [not null]
+}
+
+// ===== Links: one row per combination of business keys =====
+
+Table link_rental {
+  hk_rental varchar(64) [pk, note: 'hash of member_id, bike_id, start and end station_id and rental_id']
+  hk_member varchar(64) [not null, ref: > hub_member.hk_member]
+  hk_bike varchar(64) [not null, ref: > hub_bike.hk_bike]
+  hk_start_station varchar(64) [not null, ref: > hub_station.hk_station]
+  hk_end_station varchar(64) [not null, ref: > hub_station.hk_station]
+  rental_id varchar(20) [not null, note: 'dependent child key']
+  load_dts timestamp [not null]
+  record_source varchar(40) [not null]
+  Note: 'Completed rentals only: a rental is loaded once the bike is returned, so the end station is always known.'
+}
+
+Table link_subscription {
+  hk_subscription varchar(64) [pk, note: 'hash of member_id, plan_id and subscription_id']
+  hk_member varchar(64) [not null, ref: > hub_member.hk_member]
+  hk_plan varchar(64) [not null, ref: > hub_plan.hk_plan]
+  subscription_id varchar(20) [not null, note: 'dependent child key']
+  load_dts timestamp [not null]
+  record_source varchar(40) [not null]
+}
+
+// ===== Satellites: descriptive attributes, one new row when hashdiff changes =====
+
+Table sat_member_pii {
+  hk_member varchar(64) [not null, ref: > hub_member.hk_member]
+  load_dts timestamp [not null]
+  hashdiff varchar(64) [not null]
+  first_name varchar(40) [not null]
+  last_name varchar(40) [not null]
+  email varchar(255) [not null]
+  phone varchar(12) [note: 'Expected ###-###-####']
+  birth_date date [not null, note: 'Expected YYYY-MM-DD']
+  record_source varchar(40) [not null]
+  indexes {
+    (hk_member, load_dts) [pk]
+  }
+  Note: 'Confidential (Law 25): personal data, never reaches gold. Restricted access.'
+}
+
+Table sat_member_profile {
+  hk_member varchar(64) [not null, ref: > hub_member.hk_member]
+  load_dts timestamp [not null]
+  hashdiff varchar(64) [not null]
+  home_district varchar(40)
+  record_source varchar(40) [not null]
+  indexes {
+    (hk_member, load_dts) [pk]
+  }
+  Note: 'Analytical profile. The member plan type is not here: it is derived from link_subscription in gold.'
+}
+
+Table sat_bike {
+  hk_bike varchar(64) [not null, ref: > hub_bike.hk_bike]
+  load_dts timestamp [not null]
+  hashdiff varchar(64) [not null]
+  bike_type varchar(20)
+  bike_model varchar(20)
+  record_source varchar(40) [not null]
+  indexes {
+    (hk_bike, load_dts) [pk]
+  }
+  Note: 'Requires the fleet registry (assumption, see kimball-design.md).'
+}
+
+Table sat_station {
+  hk_station varchar(64) [not null, ref: > hub_station.hk_station]
+  load_dts timestamp [not null]
+  hashdiff varchar(64) [not null]
+  station_name varchar(80)
+  district varchar(40)
+  dock_count smallint
+  record_source varchar(40) [not null]
+  indexes {
+    (hk_station, load_dts) [pk]
+  }
+}
+
+Table sat_plan {
+  hk_plan varchar(64) [not null, ref: > hub_plan.hk_plan]
+  load_dts timestamp [not null]
+  hashdiff varchar(64) [not null]
+  plan_name varchar(80)
+  plan_type varchar(10) [note: 'monthly, annual']
+  list_price decimal(8,2)
+  record_source varchar(40) [not null]
+  indexes {
+    (hk_plan, load_dts) [pk]
+  }
+}
+
+Table sat_rental {
+  hk_rental varchar(64) [not null, ref: > link_rental.hk_rental]
+  load_dts timestamp [not null]
+  hashdiff varchar(64) [not null]
+  start_dts timestamp [not null, note: 'rental start date-time']
+  end_dts timestamp [not null, note: 'rental end date-time']
+  price_paid decimal(8,2)
+  record_source varchar(40) [not null]
+  indexes {
+    (hk_rental, load_dts) [pk]
+  }
+  Note: 'Link satellite on link_rental. Usually one row per rental; a new row only if the source corrects it.'
+}
+
+Table sat_subscription {
+  hk_subscription varchar(64) [not null, ref: > link_subscription.hk_subscription]
+  load_dts timestamp [not null]
+  hashdiff varchar(64) [not null]
+  start_date date [not null, note: 'subscription start date']
+  end_date date [not null, note: 'subscription end date']
+  amount_paid decimal(8,2)
+  record_source varchar(40) [not null]
+  indexes {
+    (hk_subscription, load_dts) [pk]
+  }
+  Note: 'Link satellite on link_subscription.'
+}
