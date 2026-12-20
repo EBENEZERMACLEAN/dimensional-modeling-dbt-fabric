@@ -1,0 +1,5 @@
+# Python dependencies of the local pipeline (module M3), pinned: same versions on every machine and in CI.
+# Install them in the virtual environment: python -m pip install -r requirements.txt
+dbt-core==1.12.8
+dbt-duckdb==1.12.0
+duckdb==2.0.1
