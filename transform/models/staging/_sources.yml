@@ -1,0 +1,13 @@
+# Raw tables loaded by scripts/load_bronze.py (every column as text). dbt never modifies them.
+version: 2
+
+sources:
+  - name: bronze
+    schema: bronze
+    tables:
+      - name: stations
+      - name: bikes
+      - name: rentals
+      - name: members
+      - name: plans
+      - name: subscriptions
